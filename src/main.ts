@@ -30,16 +30,15 @@ const httpCrawler = new HttpCrawler({
     log,
     requestHandlerTimeoutSecs: 60,
     requestHandler: async ({ request, crawler }) => {
-        const { maxDepth: depth = maxDepthInput, inputSource, targetUrl } = request.userData;
+        const { currentDepth = 0, inputSource, targetUrl } = request.userData;
         if (!multipleTargets && solvedInputState.includes(inputSource)) {
             return;
         }
         pushedUrls[inputSource] ??= [];
 
         const query = new URL(request.url).searchParams.get('query');
-        log.info(`Evaluating ${query} with depth: ${maxDepthInput - depth}...`);
+        log.info(`Evaluating ${query} with depth: ${currentDepth}...`);
 
-        // Call RAG with url
         const results = await callRagStandby(request.url);
 
         if (('errorMessage' in results)) {
@@ -48,9 +47,11 @@ const httpCrawler = new HttpCrawler({
 
         await Promise.all(results.map(async (result) => {
             const { markdown, metadata } = result;
-            // Use the URL we actually requested (stored in userData) — metadata.url from RAG
-            // can differ from the queried URL (e.g. canonical redirect or search result mismatch).
-            const url = targetUrl ?? metadata.url;
+            if (!targetUrl) {
+                log.warning(`Skipping request with no targetUrl for source: ${inputSource}`);
+                return;
+            }
+            const url: string = targetUrl;
 
             if (!markdown) {
                 log.warning(`Skipping result with no markdown content for source: ${url}`);
@@ -61,23 +62,21 @@ const httpCrawler = new HttpCrawler({
                 title: metadata.title,
                 description: metadata.description,
                 url,
-                depth: maxDepthInput - depth, // 0 = start page, increases with each hop
+                depth: currentDepth,
                 startSource: inputSource,
             };
 
-            // Call LLM and ask if it's able to provide a solution
             const llmResponse = await callLlm(
                 prompt, markdown, inputSource, pageContext, multipleTargets, model, temperature,
             );
             // await Actor.charge({ eventName: EVENTS_NAME.GPT_API_CALL, count: 1 });
 
             if (llmResponse.answered) {
-                log.info(`[depth:${pageContext.depth}] ✓ Goal reached — ${url}${llmResponse.reason ? ` | ${llmResponse.reason}` : ''}`);
+                log.info(`[depth:${currentDepth}] ✓ Goal reached — ${url}${llmResponse.reason ? ` | ${llmResponse.reason}` : ''}`);
             } else {
-                log.warning(`[depth:${pageContext.depth}] ✗ Goal not reached — ${url}${llmResponse.reason ? ` | ${llmResponse.reason}` : ''}`);
+                log.warning(`[depth:${currentDepth}] ✗ Goal not reached — ${url}${llmResponse.reason ? ` | ${llmResponse.reason}` : ''}`);
             }
 
-            // ---- yes -> Information provided -> put into Dataset.
             if (llmResponse.answered) {
                 const alreadyPushed = pushedUrls[inputSource].includes(url);
                 if (!alreadyPushed) {
@@ -91,7 +90,7 @@ const httpCrawler = new HttpCrawler({
                     await crawler.pushData({
                         url,
                         inputSource,
-                        depth: pageContext.depth,
+                        depth: currentDepth,
                         ...responseFields,
                         extractedContent: extractedContent?.trim(),
                     });
@@ -102,10 +101,9 @@ const httpCrawler = new HttpCrawler({
                     solvedInputState.push(inputSource);
                     return;
                 }
-                // multipleTargets: fall through to process bestUrls returned alongside the answer
             }
 
-            if (depth === 0 || (!multipleTargets && solvedInputState.includes(inputSource))) {
+            if (currentDepth >= maxDepthInput || (!multipleTargets && solvedInputState.includes(inputSource))) {
                 return;
             }
 
@@ -119,8 +117,9 @@ const httpCrawler = new HttpCrawler({
                     const confidence = typeof entry === 'string' ? undefined : entry.confidence;
 
                     try {
-                        return new URL(new URL(raw, pageContext.url).href).hostname === startHostname
-                            ? { url, label, reason, confidence }
+                        const absUrl = new URL(raw, pageContext.url).href;
+                        return new URL(absUrl).hostname === startHostname
+                            ? { url: absUrl, label, reason, confidence }
                             : null;
                     } catch { return null; }
                 })
@@ -129,12 +128,11 @@ const httpCrawler = new HttpCrawler({
 
             if (candidates.length === 0) return;
 
-            // Add all candidates to the crawler at once — Crawlee deduplicates by uniqueKey.
             const requestsToAdd = candidates.map((c) => ({
                 url: generateRagUrl(c.url),
                 uniqueKey: `${c.url}::${inputSource}`,
                 skipNavigation: true,
-                userData: { maxDepth: depth - 1, inputSource, targetUrl: c.url },
+                userData: { currentDepth: currentDepth + 1, inputSource, targetUrl: c.url },
             }));
 
             const urlList = candidates
@@ -142,7 +140,7 @@ const httpCrawler = new HttpCrawler({
                     + `${typeof c.confidence === 'number' ? ` (confidence: ${c.confidence})` : ''}`
                     + `${c.reason ? ` | ${c.reason}` : ''}`)
                 .join('\n');
-            log.info(`[depth:${pageContext.depth}] Queuing ${requestsToAdd.length} candidate link(s):\n${urlList}`);
+            log.info(`[depth:${currentDepth}] Queuing ${requestsToAdd.length} candidate link(s):\n${urlList}`);
             await crawler.addRequests(requestsToAdd);
         }));
     },
@@ -155,6 +153,7 @@ await httpCrawler.run(startSources.map((startSource) => ({
     userData: {
         inputSource: startSource,
         targetUrl: startSource,
+        currentDepth: 0,
     },
 })));
 
