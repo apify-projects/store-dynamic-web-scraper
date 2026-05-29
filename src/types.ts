@@ -28,6 +28,7 @@ export interface Input {
     multipleTargets?: boolean;
     model?: string;
     temperature?: number;
+    maxCandidatesPerPage?: number;
 }
 
 export interface PageContext {

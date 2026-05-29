@@ -53,11 +53,18 @@
             ],
             "default": "google/gemini-2.5-flash-lite"
         },
+        "maxCandidatesPerPage": {
+            "title": "Max Candidates Per Page",
+            "type": "integer",
+            "description": "Maximum number of candidate links to evaluate from each page. The LLM ranks links by relevance — only the top N are queued. Lower values reduce cost; higher values improve recall.",
+            "default": 10,
+            "minimum": 1
+        },
         "temperature": {
             "title": "Temperature",
             "type": "number",
             "description": "LLM sampling temperature (0.0–1.0). Lower values make goal evaluation stricter and more conservative. Recommended: 0.0–0.2 for filtering tasks.",
-            "default": 0.1,
+            "default": 0.3,
             "minimum": 0,
             "maximum": 1
         }

@@ -8,8 +8,8 @@ import type { RagStandByResponse } from './types.js';
 export function generateRagUrl(query: string): string {
     const ragUrl = new URL('https://rag-web-browser.apify.actor/search');
     ragUrl.searchParams.set('query', query);
-    ragUrl.searchParams.set('maxRequestRetries', '0');
-    ragUrl.searchParams.set('dynamicContentWaitSecs', '60');
+    ragUrl.searchParams.set('maxRequestRetries', '2');
+    ragUrl.searchParams.set('dynamicContentWaitSecs', '20');
     ragUrl.searchParams.set('maxResults', '1'); // It's possible to have multiple results to jump-start the search
     return ragUrl.href;
 }
