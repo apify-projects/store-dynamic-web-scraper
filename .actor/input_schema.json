@@ -52,6 +52,14 @@
                 "Llama 4 Scout (Meta)"
             ],
             "default": "google/gemini-2.5-flash-lite"
+        },
+        "temperature": {
+            "title": "Temperature",
+            "type": "number",
+            "description": "LLM sampling temperature (0.0–1.0). Lower values make goal evaluation stricter and more conservative. Recommended: 0.0–0.2 for filtering tasks.",
+            "default": 0.1,
+            "minimum": 0,
+            "maximum": 1
         }
     },
     "required": [

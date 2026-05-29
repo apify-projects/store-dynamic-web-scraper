@@ -3,7 +3,7 @@ import { HttpCrawler, log, RequestOptions } from 'crawlee';
 import { type Input, type PageContext } from './types.js';
 import { callLlm } from './call-llm.js';
 import { callRagStandby, generateRagUrl } from './tools.js';
-import { DEFAULT_MODEL } from './constants.js';
+import { DEFAULT_MODEL, DEFAULT_TEMPERATURE } from './constants.js';
 
 const EVENTS_NAME = {
     START_ACTOR: 'START_ACTOR',
@@ -19,6 +19,7 @@ const {
     maxDepth: maxDepthInput = 3,
     multipleTargets = false,
     model = DEFAULT_MODEL,
+    temperature = DEFAULT_TEMPERATURE,
 } = await Actor.getInput<Input>() ?? {} as Input;
 
 const urlsState = await Actor.useState<Record<string, { requests: RequestOptions[], index: number }>>('urls', {});
@@ -65,7 +66,7 @@ const httpCrawler = new HttpCrawler({
             };
 
             // Call ChatGPT and ask if it's able to provide a solution
-            const llmResponse = await callLlm(prompt, markdown, inputSource, pageContext, multipleTargets, model);
+            const llmResponse = await callLlm(prompt, markdown, inputSource, pageContext, multipleTargets, model, temperature);
             // await Actor.charge({ eventName: EVENTS_NAME.GPT_API_CALL, count: 1 });
 
             // ---- yes -> Information provided -> put into Dataset.
@@ -74,16 +75,17 @@ const httpCrawler = new HttpCrawler({
                 if (!alreadyPushed) {
                     pushedUrls[inputSource].push(url);
                     const lines = markdown.split('\n');
-                    const contentMarkdown = llmResponse.contentLines
+                    const extractedContent = llmResponse.contentLines
                         ? lines.slice(llmResponse.contentLines.start, llmResponse.contentLines.end + 1).join('\n')
                         : markdown;
+                    // eslint-disable-next-line @typescript-eslint/no-unused-vars
                     const { answered, bestUrls, contentLines, ...responseFields } = llmResponse;
                     await crawler.pushData({
                         url,
                         inputSource,
                         depth: pageContext.depth,
                         ...responseFields,
-                        contentMarkdown: contentMarkdown?.trim(),
+                        extractedContent: extractedContent?.trim(),
                     });
                     await Actor.charge({ eventName: EVENTS_NAME.PUSHING_DATASET, count: 1 });
                 }

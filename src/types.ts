@@ -27,6 +27,7 @@ export interface Input {
     maxDepth?: number;
     multipleTargets?: boolean;
     model?: string;
+    temperature?: number;
 }
 
 export interface PageContext {
