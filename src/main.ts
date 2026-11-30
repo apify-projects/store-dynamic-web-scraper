@@ -47,11 +47,8 @@ const httpCrawler = new HttpCrawler({
 
         await Promise.all(results.map(async (result) => {
             const { markdown, metadata } = result;
-            if (!targetUrl) {
-                log.warning(`Skipping request with no targetUrl for source: ${inputSource}`);
-                return;
-            }
-            const url: string = targetUrl;
+            // Search-query start sources have no targetUrl, so use the page RAG found.
+            const url: string = targetUrl ?? metadata.url;
 
             if (!markdown) {
                 log.warning(`Skipping result with no markdown content for source: ${url}`);
@@ -107,7 +104,8 @@ const httpCrawler = new HttpCrawler({
                 return;
             }
 
-            const startHostname = new URL(pageContext.startSource).hostname;
+            // Every queued page shares its parent's host, so this stays the start host; startSource may be a search query.
+            const startHostname = new URL(url).hostname;
             type Candidate = { url: string; label?: string; reason?: string; confidence?: number };
             const candidates: Candidate[] = (llmResponse.bestUrls ?? [])
                 .map((entry): Candidate | null => {
@@ -152,7 +150,7 @@ await httpCrawler.run(startSources.map((startSource) => ({
     skipNavigation: true,
     userData: {
         inputSource: startSource,
-        targetUrl: startSource,
+        targetUrl: URL.canParse(startSource) ? startSource : undefined,
         currentDepth: 0,
     },
 })));
