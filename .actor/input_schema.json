@@ -6,9 +6,12 @@
         "startSources": {
             "title": "Start Sources",
             "type": "array",
-            "description": "Sources to start with, could be .",
+            "description": "Sources to start with. Each can be a URL or a Google search query (the top search result is used).",
             "editor": "stringList",
-            "prefill": ["Lucerna Bar Cafe, Prague"],
+            "prefill": [
+                "https://en.wikipedia.org/wiki/Nestea",
+                "coca-cola"
+            ],
             "minItems": 1
         },
         "prompt": {
@@ -16,7 +19,7 @@
             "type": "string",
             "editor": "textarea",
             "description": "Prompt to evaluate on content.",
-            "prefill": "Look for the food menu items and if you find it look for a chicken option"
+            "prefill": "Find who owns this beverage brand. Return the company name in an \"owner\" field."
         },
         "maxDepth": {
             "title": "Max Depth",
