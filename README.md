@@ -1,5 +1,5 @@
 ## What does Dynamic Web Scraper do?
-Dynamic Web Scraper is an open-source Apify Actor that gathers information online by simulating user browsing behavior on the web. It reduces the time and amount of scraped web pages by using a model (ChatGPT) to make decisions regarding browser navigation and results evaluation.
+Dynamic Web Scraper is an open-source Apify Actor that gathers information online by simulating user browsing behavior on the web. It reduces the time and amount of scraped web pages by using an LLM (via OpenRouter) to make decisions regarding browser navigation and results evaluation.
 
 Dynamic Web Scraper takes as input a prompt and a list of initial URLs or Google queries. The model then decides which URLs should be visited in order to provide the best answer to the prompt.
 
@@ -10,57 +10,47 @@ After you start this Actor, you will see additional Runs of [RAG Web Browser Act
 ### An example of the JSON INPUT for the Actor:
 ```json
 {
-    "maxDepth": 5,
-    "prompt": "Why do people enjoy this beverage it so much? Answer in 10 words.",
+    "maxDepth": 3,
+    "prompt": "Why do people enjoy this beverage so much? Return the answer in an \"answer\" field, max 10 words.",
     "startSources": [
         "coca-cola",
-        "pepsi",
-        "7up",
-        "kofola",
-        "https://www.coca-cola.com/us/en/brands/sprite",
         "https://en.wikipedia.org/wiki/Nestea"
-    ]
+    ],
+    "model": "openai/gpt-4o-mini",
+    "multipleTargets": false
 }
 ```
 
+### Input options
+- `startSources` – URLs or Google queries to start from.
+- `prompt` – what to find. Name the fields you want in the output (e.g. `"answer"`, `"title"`, `"publishedAt"`).
+- `maxDepth` (default `3`) – how many links deep to follow from each start source.
+- `multipleTargets` (default `false`) – keep crawling after a match to collect multiple results per source (e.g. all news articles about a topic).
+- `model` (default `openai/gpt-4o-mini`) – LLM used via OpenRouter.
+- `temperature` (default `0`) – LLM sampling temperature. Ignored for GPT-5 models.
+- `maxCandidatesPerPage` (default `10`) – max links queued from each page.
+
 ### An example of the JSON results produced by the Actor:
+Fields you ask for in the prompt (here `answer`) are added at the top level of each item.
+`depth` is the number of links followed from the start source (`0` = start page).
+Sources where nothing was found produce no item.
 ```json
 [
     {
-        "url": "https://www.pepsi.com/en-us/",
-        "inputSource": "pepsi",
-        "depth": 5,
-        "response": "Refreshing taste, nostalgia, social moments, and caffeine boost."
-    },
-    {
         "url": "https://www.coca-colacompany.com/",
         "inputSource": "coca-cola",
-        "depth": 5,
-        "response": "Coca-Cola is refreshing, sweet, and brings joyful moments universally."
-    },
-    {
-        "url": "https://en.wikipedia.org/wiki/Kofola",
-        "inputSource": "kofola",
-        "depth": 5,
-        "response": "Unique flavor, nostalgic connection, cultural significance, refreshing experience."
-    },
-    {
-        "url": "https://www.7up.com/",
-        "inputSource": "7up",
-        "depth": 5,
-        "response": "Crisp, refreshing taste brings joy to many occasions."
-    },
-    {
-        "url": "https://www.coca-cola.com/us/en/brands/sprite",
-        "inputSource": "https://www.coca-cola.com/us/en/brands/sprite",
-        "depth": 5,
-        "response": "Refreshing, crisp taste that satisfies thirst anytime, anywhere."
+        "depth": 0,
+        "reason": "The page describes Coca-Cola's refreshing taste and role in shared moments.",
+        "answer": "Coca-Cola is refreshing, sweet, and brings joyful moments universally.",
+        "extractedContent": "# The Coca-Cola Company\n..."
     },
     {
         "url": "https://en.wikipedia.org/wiki/Nestea",
         "inputSource": "https://en.wikipedia.org/wiki/Nestea",
-        "depth": 5,
-        "response": "Refreshing, flavorful, convenient, and widely available iced tea option."
+        "depth": 0,
+        "reason": "The article explains Nestea's flavors and wide availability.",
+        "answer": "Refreshing, flavorful, convenient, and widely available iced tea option.",
+        "extractedContent": "# Nestea\n..."
     }
 ]
 ```
@@ -69,7 +59,7 @@ After you start this Actor, you will see additional Runs of [RAG Web Browser Act
 If you are interested in the development check out the [GitHub Repository](https://github.com/apify-projects/store-dynamic-web-scraper).
 Feel free to inspire yourself or contribute with your own ideas!
 
-This Actor uses standard official [openai](https://www.npmjs.com/package/openai) package to evaluate the prompts. You need to use your own token to run this Actor for local development.
+This Actor calls LLMs through the Apify OpenRouter proxy using the [openai](https://www.npmjs.com/package/openai) package. It authenticates with your Apify token, so no OpenAI or OpenRouter key is needed. For local development, log in with `apify login` (or set `APIFY_TOKEN`).
 
 ## Why scrape websites dynamically?
 Dynamic web scraping allows for more efficient data extraction by automating the browsing process. It can help gather specific information from websites that may not be easily accessible through traditional scraping methods.

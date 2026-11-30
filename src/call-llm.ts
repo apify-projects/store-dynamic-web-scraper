@@ -101,7 +101,8 @@ export async function callLlm(
     const completion = await openai.chat.completions.create({
         messages: [{ role: 'user', content }],
         model,
-        temperature,
+        // GPT-5 reasoning models reject any temperature other than the default 1.
+        ...(model.startsWith('openai/gpt-5') ? {} : { temperature }),
         store: false,
         response_format: { type: 'json_object' },
     });

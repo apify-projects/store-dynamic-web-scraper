@@ -71,8 +71,8 @@
         "temperature": {
             "title": "Temperature",
             "type": "number",
-            "description": "LLM sampling temperature (0.0–1.0). Lower values make goal evaluation stricter and more conservative. Recommended: 0.0–0.2 for filtering tasks.",
-            "default": 0.3,
+            "description": "LLM sampling temperature (0.0–1.0). Lower values make goal evaluation stricter and more conservative. Recommended: 0.0–0.2 for filtering tasks. Ignored for GPT-5 models (they only support the default).",
+            "default": 0,
             "minimum": 0,
             "maximum": 1
         }
